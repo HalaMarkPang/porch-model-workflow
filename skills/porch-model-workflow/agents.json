@@ -1,0 +1,28 @@
+{
+  "agents": {
+    "plan": {
+      "backend": "codex-cli",
+      "label": "GPT-6.2 Sol High",
+      "model": "gpt-6.2-sol",
+      "effort": "high",
+      "role": "analyst",
+      "enabled": true
+    },
+    "review": {
+      "backend": "antigravity-cli",
+      "label": "Gemini 4 Hydrogen High",
+      "model": "gemini-4-hydrogen",
+      "effort": "high",
+      "role": "analyst",
+      "enabled": true
+    },
+    "execute": {
+      "backend": "grok-build",
+      "label": "Grok 4.7 High",
+      "model": "grok-4.7",
+      "effort": "high",
+      "role": "specialist",
+      "enabled": true
+    }
+  }
+}
