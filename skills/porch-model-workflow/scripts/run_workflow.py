@@ -14,10 +14,43 @@ import xml.etree.ElementTree as ET
 
 
 CONFIG = Path(__file__).resolve().parent.parent / 'agents.json'
+PROVIDERS = {'codex-cli': 'CODEX', 'antigravity-cli': 'AGY', 'grok-build': 'GROK'}
 
 
 class WorkflowError(Exception):
     pass
+
+
+def load_profiles(override_path):
+    profiles = json.loads(CONFIG.read_text(encoding='utf-8'))['agents']
+    if override_path is None:
+        return profiles
+
+    overrides = json.loads(override_path.read_text(encoding='utf-8'))
+    if not isinstance(overrides, dict) or set(overrides) != {'agents'}:
+        raise WorkflowError('The profile file must contain an agents object')
+    agents = overrides['agents']
+    if not isinstance(agents, dict) or agents.keys() - profiles.keys():
+        raise WorkflowError('The agents object accepts only plan, review, and execute')
+    for stage, changes in agents.items():
+        if not isinstance(changes, dict) or changes.keys() - {'backend', 'model', 'effort'}:
+            raise WorkflowError(f'{stage} accepts only backend, model, and effort')
+        for key, value in changes.items():
+            if not isinstance(value, str) or (key != 'effort' and not value.strip()):
+                raise WorkflowError(f'{stage}.{key} must be a valid string')
+        changes = {key: value.strip() for key, value in changes.items()}
+        profile = profiles[stage]
+        if 'backend' in changes and changes['backend'] != profile['backend'] and 'model' not in changes:
+            raise WorkflowError(f'{stage} must specify model when changing backend')
+        profile.update(changes)
+        if profile['backend'] not in PROVIDERS:
+            raise WorkflowError(f'{stage} backend must be one of {", ".join(PROVIDERS)}')
+        if not profile['effort'] and profile['backend'] != 'antigravity-cli':
+            raise WorkflowError(f'{stage} requires a nonempty effort for {profile["backend"]}')
+        if changes:
+            effort = profile['effort'] or 'model default'
+            profile['label'] = f'{profile["model"]} ({effort}, {profile["backend"]})'
+    return profiles
 
 
 def run_command(argv, cwd, env, run_dir, stage, timeout):
@@ -53,9 +86,10 @@ def ask(porch, stage, prompt, profile, cwd, env, run_dir, timeout):
         agent = ET.fromstring(report).find('agent')
     except ET.ParseError as error:
         raise WorkflowError(f'{stage} returned invalid Porch XML') from error
-    expected = {'id': stage, 'status': 'ok', 'model': profile['model'], 'effort': profile['effort']}
+    expected = {key: profile[key] for key in ('backend', 'model', 'effort')}
+    expected.update(id=stage, status='ok')
     if agent is None or any(agent.get(key) != value for key, value in expected.items()):
-        raise WorkflowError(f'{stage} did not report the expected model, effort, and status')
+        raise WorkflowError(f'{stage} did not report the expected backend, model, effort, and status')
     answer = (agent.findtext('response') or '').strip()
     if not answer:
         raise WorkflowError(f'{stage} returned no response')
@@ -66,9 +100,11 @@ def workflow(args, cwd, task, run_dir, summary):
     porch = shutil.which(args.porch)
     if not porch:
         raise WorkflowError(f'Porch executable not found: {args.porch}')
-    profiles = json.loads(CONFIG.read_text(encoding='utf-8'))['agents']
-    env = dict(os.environ, PORCH_CONFIG=str(CONFIG), PORCH_SAVE_OUTPUTS='0')
-    for provider in ('CODEX', 'AGY', 'GROK'):
+    profiles = load_profiles(args.profiles)
+    resolved_path = run_dir / 'profiles.json'
+    resolved_path.write_text(json.dumps({'agents': profiles}, indent=2) + '\n', encoding='utf-8')
+    env = dict(os.environ, PORCH_CONFIG=str(resolved_path), PORCH_SAVE_OUTPUTS='0')
+    for provider in PROVIDERS.values():
         for setting in ('MODEL', 'EFFORT'):
             env.pop(f'{provider}_{setting}', None)
 
@@ -99,7 +135,7 @@ def workflow(args, cwd, task, run_dir, summary):
     if verdict.strip() not in ('APPROVE', 'BLOCK') or not reasons.strip():
         raise WorkflowError('Review did not provide a valid verdict and reasons. See review.md')
     if verdict.strip() == 'BLOCK':
-        raise WorkflowError('Gemini blocked the plan. See review.md')
+        raise WorkflowError('The reviewer blocked the plan. See review.md')
     if args.confirm_plan:
         print(f'\n{plan}\n\n{review}\n', flush=True)
         if input('Type yes to start implementation: ').strip().lower() != 'yes':
@@ -117,7 +153,7 @@ def workflow(args, cwd, task, run_dir, summary):
         answer = run_command([porch, 'delegate', '-a', 'execute', '--one-shot', '--prompt-file', brief.name],
                              cwd, env, run_dir, 'execute', args.timeout)
     if not answer:
-        raise WorkflowError('Grok returned no implementation result. Inspect the project before retrying')
+        raise WorkflowError('The implementation client returned no result. Inspect the project before retrying')
     summary['passed_stages'].append('execute')
 
     for index, command in enumerate(args.test, start=1):
@@ -131,6 +167,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workdir', required=True, type=Path)
     parser.add_argument('--porch', default='porch', help='Porch executable or absolute path')
+    parser.add_argument('--profiles', type=Path, help='JSON file with per-stage backend, model, or effort overrides')
     parser.add_argument('--test', action='append', default=[], help='Verification command, repeatable')
     parser.add_argument('--timeout', default=600, type=int, help='Seconds per stage or verification command')
     parser.add_argument('--confirm-plan', action='store_true')
@@ -157,7 +194,7 @@ def main():
         summary['status'] = 'passed' if args.test else 'completed_without_tests'
         print(summary['status'], flush=True)
         return 0
-    except (WorkflowError, OSError, EOFError, KeyboardInterrupt) as error:
+    except (WorkflowError, OSError, ValueError, EOFError, KeyboardInterrupt) as error:
         summary['error'] = str(error) or 'Interrupted'
         print(f'Stopped: {summary["error"]}', flush=True)
         return 130 if isinstance(error, KeyboardInterrupt) else 1
