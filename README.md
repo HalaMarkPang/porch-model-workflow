@@ -10,7 +10,7 @@ Porch Model Workflow 是用于编排开发任务的 Agent Skill。它通过 Porc
 
 | 顺序 | 阶段 | 默认模型 | 交付物 |
 | --- | --- | --- | --- |
-| 1 | 规划 | GPT-6.2 Sol High | 根据原始需求与项目现状，确定变更范围、实施步骤和验收条件。 |
+| 1 | 规划 | GPT-6.3 Astra Medium | 根据原始需求与项目现状，确定变更范围、实施步骤和验收条件。 |
 | 2 | 方案审核 | Gemini 4 Hydrogen High | 独立核对方案的可行性、兼容性及验收覆盖，给出结论与理由。 |
 | 3 | 实施 | Grok 4.7 High | 在指定工作目录实施获批方案，记录改动及验证结果。 |
 
@@ -27,6 +27,8 @@ Porch Model Workflow 是用于编排开发任务的 Agent Skill。它通过 Porc
 | Grok Build | Grok Build Pro | 执行 `grok login --oauth`，在浏览器完成授权。以 `grok-4.7` 的实际调用结果核验模型权限。[Grok Build 终端说明](https://docs.grok.com/build/overview) |
 
 桌面端和终端端的登录状态可能不同。模型可用性以当前 CLI 登录账号的模型清单和实际调用结果为准。[Antigravity CLI 安装说明](https://antigravity.google/docs/cli/tutorial/) · [Grok Build 安装说明](https://docs.grok.com/build/agents-window/help/getting-started/install)
+
+默认规划调用 Codex CLI，模型 ID 为 `gpt-6.3-astra`，推理档位为 `medium`。使用 ChatGPT 登录时，Astra 需要 Codex CLI 0.177.1 或更高版本，并已对当前登录账号开放。可在 Codex CLI 中用 `/model` 确认可用模型。若当前账号暂时无法使用 Astra，可通过下方示例将规划切换为 GPT-6.2 Sol High。[Codex 模型与版本要求](https://help.openai.com/en/articles/20001354-choosing-a-model-in-chatgpt)
 
 安装 Porch 后，在仓库根目录检查各客户端和运行器入口。[Porch 安装说明](https://github.com/CodeAlive-AI/pragmatic-orchestration/tree/main/skills/pragmatic-orchestration#install)
 
@@ -68,22 +70,18 @@ test ! -e "$HOME/.codex/skills/porch-model-workflow" && \
 
 对话示例为“用 Porch 三阶段工作流处理这个需求，工作目录是当前项目，实施后运行 `python3 -m unittest`”。[Skill 入口](skills/porch-model-workflow/SKILL.md)
 
+已安装旧版 Skill 时，将仓库中的新版 `agents.json` 和 `SKILL.md` 同步到本地 Skill 目录，再开启新的 Codex 会话。
+
 ## 自定义模型配置
 
-默认配置位于 `agents.json`。可在本地创建 `workflow-profiles.json`，通过 `--profiles` 传入。`agents` 下的 `plan`、`review` 和 `execute` 对应三个阶段。配置按字段覆盖，省略的阶段或字段继承默认值。
+默认配置位于 [`agents.json`](skills/porch-model-workflow/agents.json)。可在本地创建 `workflow-profiles.json`，通过 `--profiles` 传入。`agents` 下的 `plan`、`review` 和 `execute` 对应三个阶段。配置按字段覆盖，省略的阶段或字段继承默认值。
 
-以下配置将 Antigravity 用于规划，将 Codex 用于审核，实施阶段沿用 Grok 4.7 High。
+以下配置将本次规划切换为 GPT-6.2 Sol High。审核和实施沿用各自的默认配置。
 
 ```json
 {
   "agents": {
     "plan": {
-      "backend": "antigravity-cli",
-      "model": "gemini-4-hydrogen",
-      "effort": "high"
-    },
-    "review": {
-      "backend": "codex-cli",
       "model": "gpt-6.2-sol",
       "effort": "high"
     }

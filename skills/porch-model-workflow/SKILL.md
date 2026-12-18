@@ -1,6 +1,6 @@
 ---
 name: porch-model-workflow
-description: 编排 Porch 的规划、方案审核与实施流程。默认由 GPT-6.2 Sol High 规划、Gemini 4 Hydrogen High 审核、Grok 4.7 High 实施，支持按阶段覆盖模型配置。
+description: 编排 Porch 的规划、方案审核与实施流程。默认由 GPT-6.3 Astra Medium 规划、Gemini 4 Hydrogen High 审核、Grok 4.7 High 实施，支持按阶段覆盖模型配置。
 ---
 
 # Porch Model Workflow

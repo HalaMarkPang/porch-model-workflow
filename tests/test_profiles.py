@@ -25,7 +25,7 @@ class ProfileTests(unittest.TestCase):
             {stage: (profile['backend'], profile['model'], profile['effort'])
              for stage, profile in defaults.items()},
             {
-                'plan': ('codex-cli', 'gpt-6.2-sol', 'high'),
+                'plan': ('codex-cli', 'gpt-6.3-astra', 'medium'),
                 'review': ('antigravity-cli', 'gemini-4-hydrogen', 'high'),
                 'execute': ('grok-build', 'grok-4.7', 'high'),
             },
@@ -43,7 +43,7 @@ class ProfileTests(unittest.TestCase):
         profiles = self.load_overrides({'plan': {'backend': 'grok-build', 'model': 'grok-4.7'}})
         self.assertEqual(profiles['plan']['backend'], 'grok-build')
         self.assertEqual(profiles['plan']['model'], 'grok-4.7')
-        self.assertEqual(profiles['plan']['effort'], 'high')
+        self.assertEqual(profiles['plan']['effort'], workflow.load_profiles(None)['plan']['effort'])
 
     def test_antigravity_can_use_a_model_without_an_effort_argument(self):
         profiles = self.load_overrides({'review': {'model': 'gemini-4-hydrogen-high', 'effort': ''}})

@@ -2,9 +2,9 @@
   "agents": {
     "plan": {
       "backend": "codex-cli",
-      "label": "GPT-6.2 Sol High",
-      "model": "gpt-6.2-sol",
-      "effort": "high",
+      "label": "GPT-6.3 Astra Medium",
+      "model": "gpt-6.3-astra",
+      "effort": "medium",
       "role": "analyst",
       "enabled": true
     },
